@@ -88,6 +88,13 @@ final class AppModel {
     let settings: SettingsStore
     let transcription: TranscriptionService
     let models: ModelManager
+    /// プラグインと、その有効・無効
+    let plugins: PluginRegistry
+    /// リンクからの取り込み
+    let linkImport = LinkImportController()
+    var showLinkSheet = false
+    /// リンクから取り込んだ項目（同じリンクを 2 回取り込まないため）
+    @ObservationIgnored private var importedLinks: [String: UUID] = [:]
     /// ライブ文字起こし
     let live: LiveController
     /// 書体とテーマ
@@ -174,6 +181,7 @@ final class AppModel {
     init(runtime: AppRuntime, settings: SettingsStore = SettingsStore()) {
         let models = ModelManager()
         self.runtime = runtime
+        plugins = PluginRegistry(registrations: runtime.plugins)
         self.settings = settings
         self.models = models
         // Qwen3-ASR・Granite は Vantage の AI の実装（llama.cpp）で動かす
@@ -191,6 +199,7 @@ final class AppModel {
         ConversionWorkspace.removeAbandonedFiles()
         LiveRecordingWorkspace.removeAbandonedFiles()
         DragExportWorkspace.removeAbandonedFiles()
+        LinkDownloads.removeAbandonedFiles()
         // 異常終了などで残ったモデルのダウンロード途中のファイル（検証前）も消す
         models.storage?.removeAbandonedDownloads()
         live.isBatchRunning = { [weak self] in self?.isRunning ?? false }
@@ -253,6 +262,38 @@ final class AppModel {
     }
 
     var hasCompletedItems: Bool { !queue.completedItems.isEmpty }
+
+    // MARK: リンクからの取り込み
+
+    var canImportLinks: Bool { plugins.hasLinkImport }
+
+    func setPluginEnabled(_ id: String, _ enabled: Bool) {
+        plugins.setEnabled(id, enabled)
+        if !plugins.hasLinkImport {
+            linkImport.cancel()
+            showLinkSheet = false
+        }
+    }
+
+    /// 同じリンクから取り込んだ項目がキューにあれば選択して true
+    func selectImportedLink(_ link: String) -> Bool {
+        guard let id = importedLinks[link], queue.item(id) != nil else { return false }
+        selection = [id]
+        addNotice = L("link.duplicate")
+        return true
+    }
+
+    /// リンクから取り込んだ音声をキューに追加して、すぐに文字起こしを始める（始められなければ理由を示す）
+    func addImportedFile(_ file: URL, link: String) async {
+        let candidates = await SecurityScopedAccess.prepareCandidates([file])
+        let report = transcription.add(candidates)
+        addNotice = report.skippedSummary
+        guard let id = report.added.first else { return }
+        importedLinks[link] = id
+        lastOutcome = nil
+        selection = [id]
+        startAutomatically()
+    }
 
     // MARK: 追加・削除
 
@@ -373,6 +414,10 @@ final class AppModel {
     /// 処理中なら中止して、モデルの解放と一時ファイルの削除が終わるまで待つ（アプリ終了時に使う）
     func shutdown() async {
         models.cancelAllDownloads()
+        let wasDownloading = linkImport.isDownloading
+        linkImport.cancel()
+        if wasDownloading { await linkImport.waitUntilFinished() }
+        await plugins.deactivateAll()
         transcription.cancel()
         speakerTasks.values.forEach { $0.cancel() }
         for task in speakerTasks.values { await task.value }
@@ -385,7 +430,7 @@ final class AppModel {
         models.storage?.removeOwnDownloadFiles()
     }
 
-    var hasActiveWork: Bool { isRunning || !mp3ExportTasks.isEmpty || live.isActive || !speakerTasks.isEmpty }
+    var hasActiveWork: Bool { isRunning || linkImport.isDownloading || !mp3ExportTasks.isEmpty || live.isActive || !speakerTasks.isEmpty }
 
     // MARK: 動画の音声を MP3 で保存（利用者が明示的に選んだときだけ）
 

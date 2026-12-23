@@ -53,6 +53,15 @@ struct ContentView: View {
                 }
                 .help(L("toolbar.addFiles.help"))
 
+                if model.canImportLinks {
+                    Button {
+                        model.showLinkSheet = true
+                    } label: {
+                        Label(L("toolbar.addLink"), systemImage: "link.badge.plus")
+                    }
+                    .help(L("toolbar.addLink.help"))
+                }
+
                 if model.isRunning {
                     Button {
                         model.cancel()
@@ -81,6 +90,9 @@ struct ContentView: View {
             case .failure(let error):
                 model.alert = .init(title: L("add.failed.title"), message: userFacingMessage(for: error))
             }
+        }
+        .sheet(isPresented: $model.showLinkSheet) {
+            LinkImportSheet()
         }
         .sheet(isPresented: $model.showCombineSheet) {
             CombineSheet()

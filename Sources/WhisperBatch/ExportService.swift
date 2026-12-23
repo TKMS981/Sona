@@ -149,6 +149,22 @@ enum ExportService {
         return panel.url
     }
 
+    // MARK: リンクから取り込んだ動画・音声
+
+    /// 保存先を選ぶ。キャンセルなら nil。
+    static func chooseDownloadDestination(fileName: String) async -> URL? {
+        let panel = NSSavePanel()
+        panel.title = L("link.save.panelTitle")
+        panel.nameFieldStringValue = fileName
+        if let type = UTType(filenameExtension: (fileName as NSString).pathExtension) {
+            panel.allowedContentTypes = [type]
+        }
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        guard await run(panel) == .OK else { return nil }
+        return panel.url
+    }
+
     /// 一時フォルダで作ったファイルを、利用者が選んだ場所へ移す（既存ファイルは NSSavePanel で確認済み）
     static func moveIntoPlace(_ temp: URL, to destination: URL) throws {
         let fm = FileManager.default

@@ -293,6 +293,8 @@ struct LocalizationTests {
             guard url.pathExtension == "swift" else { continue }
             let text = try String(contentsOf: url, encoding: .utf8)
             for m in text.matches(of: /L\("([A-Za-z0-9_.]+)"/) { used.insert(String(m.1)) }
+            // プラグインの表示名と説明は、登録時にキーを渡す
+            for m in text.matches(of: /(?:nameKey|summaryKey): "([A-Za-z0-9_.]+)"/) { used.insert(String(m.1)) }
         }
         #expect(used.count > 150)
         for option in LanguageOption.allCases { used.insert("whisperLanguage.\(option.id)") }

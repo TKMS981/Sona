@@ -397,11 +397,12 @@ struct EditionDependencyTests {
         }
         // Air の起動は AI の実装を渡さない
         let air = try sources("SonaAir").map(\.1).joined()
-        #expect(air.contains("configure(edition: .air, ai: nil)"))
+        #expect(air.contains("configure(edition: .air, ai: nil,"))
     }
 
     @Test func privateCloudComputeIsNeverUsed() throws {
-        for target in ["WhisperBatchCore", "WhisperBatchEngine", "WhisperBatch", "SonaLLM", "SonaVantageAI", "SonaAir", "SonaVantage"] {
+        for target in ["WhisperBatchCore", "WhisperBatchEngine", "WhisperBatch", "SonaLLM", "SonaVantageAI", "SonaAir", "SonaVantage",
+                       "SkimCore", "SkimBridge", "SkimHelperCore", "SonaSkimHelper", "SkimPlugin"] {
             for (name, text) in try sources(target) {
                 #expect(!text.contains("PrivateCloudComputeLanguageModel("), "\(target)/\(name)")
                 #expect(!text.contains("PrivateCloudComputeLanguageModel."), "\(target)/\(name)")
@@ -411,7 +412,7 @@ struct EditionDependencyTests {
 
     @Test func packageKeepsAirFreeOfAI() throws {
         let manifest = try String(contentsOf: Self.root.appendingPathComponent("Package.swift"), encoding: .utf8)
-        #expect(manifest.contains(#".executableTarget(name: "SonaAir", dependencies: ["WhisperBatch"])"#))
+        #expect(manifest.contains(#".executableTarget(name: "SonaAir", dependencies: ["WhisperBatch", "SkimPlugin"])"#))
         #expect(manifest.contains(#".executable(name: "Sona", targets: ["SonaVantage"])"#))
         // 既存のモジュール名を保つ
         for name in ["WhisperBatchCore", "WhisperBatchEngine", "WhisperBatch"] {

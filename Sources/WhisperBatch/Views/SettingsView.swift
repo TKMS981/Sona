@@ -3,7 +3,7 @@ import WhisperBatchCore
 
 /// 設定画面（⌘,）: 一般（表示言語・自動開始・Whisper の探索方式）、ライブ文字起こし、フォント、テーマ
 struct SettingsView: View {
-    private enum Tab: Hashable { case general, live, editing, ai, notifications, font, theme }
+    private enum Tab: Hashable { case general, live, editing, ai, plugins, notifications, font, theme }
     @Environment(AppModel.self) private var model
     @ViewState private var tab = Tab.general
 
@@ -23,6 +23,11 @@ struct SettingsView: View {
                 AIModelSettingsTab()
                     .tabItem { Label(L("settings.tab.ai"), systemImage: "cpu") }
                     .tag(Tab.ai)
+            }
+            if !model.plugins.registrations.isEmpty {
+                PluginSettingsTab()
+                    .tabItem { Label(L("settings.tab.plugins"), systemImage: "puzzlepiece.extension") }
+                    .tag(Tab.plugins)
             }
             NotificationSettingsTab()
                 .tabItem { Label(L("settings.tab.notifications"), systemImage: "bell") }

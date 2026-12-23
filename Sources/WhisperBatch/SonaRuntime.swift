@@ -11,8 +11,8 @@ public enum SonaRuntime {
     private static var configured = AppRuntime(edition: .air, ai: nil)
 
     /// エディションと AI の実装を設定する（Air では AI の実装を渡さない）
-    public static func configure(edition: SonaEdition, ai: (any AIRuntime)?) {
-        configured = AppRuntime(edition: edition, ai: ai)
+    public static func configure(edition: SonaEdition, ai: (any AIRuntime)?, plugins: [PluginRegistration] = []) {
+        configured = AppRuntime(edition: edition, ai: ai, plugins: plugins)
     }
 
     /// 設定した内容（`AppModel` を作るときに渡す）

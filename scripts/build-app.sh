@@ -65,14 +65,17 @@ fi
 
 echo "==> swift build ($config, arm64, $edition)"
 swift build -c "$config" --arch arm64 --product "$product"
+swift build -c "$config" --arch arm64 --product SonaSkimHelper
 bin_dir="$(swift build -c "$config" --arch arm64 --show-bin-path)"
 
 exe="$bin_dir/$product"
+helper="$bin_dir/SonaSkimHelper"
 llama="$bin_dir/llama.framework"
 framework="$bin_dir/whisper.framework"
 lame="$bin_dir/libLAME.dylib"
 sherpa="$bin_dir/libsherpa-onnx-c-api.dylib"
 [[ -f "$exe" ]] || { echo "実行ファイルが見つかりません: $exe" >&2; exit 1; }
+[[ -f "$helper" ]] || { echo "実行ファイルが見つかりません: $helper" >&2; exit 1; }
 [[ -d "$framework" ]] || { echo "whisper.framework が見つかりません: $framework" >&2; exit 1; }
 [[ -f "$lame" ]] || { echo "libLAME.dylib が見つかりません: $lame" >&2; exit 1; }
 [[ -f "$sherpa" ]] || { echo "libsherpa-onnx-c-api.dylib が見つかりません: $sherpa" >&2; exit 1; }
@@ -98,6 +101,16 @@ if [[ "$edition" == "air" ]]; then
   plutil -replace CFBundleDisplayName -string "Sona Air" "$app/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string "com.example.WhisperBatch.Air" "$app/Contents/Info.plist"
 fi
+# リンク取り込み用の XPC サービス（Bundle ID はアプリの Bundle ID + .SkimHelper。SkimHelperName と同じ規則）
+xpc="$app/Contents/XPCServices/SonaSkimHelper.xpc"
+mkdir -p "$xpc/Contents/MacOS"
+cp "$helper" "$xpc/Contents/MacOS/SonaSkimHelper"
+bundle_id="$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")"
+cp "App/SkimHelper-Info.plist" "$xpc/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string "$bundle_id.SkimHelper" "$xpc/Contents/Info.plist"
+for key in CFBundleShortVersionString CFBundleVersion; do
+  plutil -replace "$key" -string "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" "$xpc/Contents/Info.plist"
+done
 # シンボリックリンク構造を保ったままコピーする
 ditto "$framework" "$app/Contents/Frameworks/whisper.framework"
 # LAME は LGPL のため、差し替えできるよう動的ライブラリのまま同梱する
@@ -139,6 +152,7 @@ fi
 # 残すとビルドした Mac のユーザー名やフォルダ構成が配布物に含まれてしまう。
 strip -S -x "$app/Contents/MacOS/Sona"
 strip -S -x "$app/Contents/Frameworks/libLAME.dylib"
+strip -S -x "$xpc/Contents/MacOS/SonaSkimHelper"
 
 # 同梱ライブラリを先に、アプリ本体を最後に署名する
 nested=(
@@ -179,6 +193,8 @@ fi
 for item in "${nested[@]}"; do
   "${sign[@]}" "$item"
 done
+# XPC サービスには entitlements を付けない（App Sandbox の外で yt-dlp を起動するため）。Hardened Runtime は付ける
+"${sign[@]}" "$xpc"
 "${sign[@]}" --entitlements "$entitlements" "$app"
 codesign --verify --strict --deep --verbose=1 "$app"
 # ライブラリ検証の例外は、アドホック署名のときと、Developer ID 署名で指定したときだけ付いていること

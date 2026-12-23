@@ -10,13 +10,16 @@ public struct AppRuntime: Sendable {
     public let ai: any AIRuntime
     /// 本物の AI の実装があるか（Air・AI の実装を渡さなかったときは false）
     public let providesAI: Bool
+    /// 登録されたプラグイン
+    public let plugins: [PluginRegistration]
 
     /// - Parameter ai: AI の実装（Vantage だけ）。nil なら `DisabledAIRuntime` を使う。
-    public init(edition: SonaEdition, ai: (any AIRuntime)?) {
+    public init(edition: SonaEdition, ai: (any AIRuntime)?, plugins: [PluginRegistration] = []) {
         precondition(edition == .vantage || ai == nil, "Sona Air は AI の実装を使わない")
         self.edition = edition
         self.ai = ai ?? DisabledAIRuntime()
         providesAI = ai != nil
+        self.plugins = plugins
     }
 
     /// 使える機能（AI の実装がなければ AI の機能は使えない）

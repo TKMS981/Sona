@@ -140,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // このプロセスの変換用・ライブ文字起こし用の一時ファイルを残さない（ほかのプロセスのものは消さない）
         ConversionWorkspace.removeOwnFiles()
         LiveRecordingWorkspace.removeOwnFiles()
+        LinkDownloads.removeOwnFiles()
         DragExportWorkspace.removeOwnFiles()
     }
 }
@@ -169,6 +170,10 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(L("menu.addFiles")) { model.showFileImporter = true }
                 .keyboardShortcut("o")
+            if model.canImportLinks {
+                Button(L("menu.addLink")) { model.showLinkSheet = true }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+            }
         }
         CommandMenu(L("menu.transcription")) {
             Button(L("action.start")) { model.start() }

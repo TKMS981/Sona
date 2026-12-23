@@ -64,6 +64,14 @@ private struct EmptyQueueView: View {
                 .multilineTextAlignment(.center)
             Button(L("action.addFilesEllipsis")) { model.showFileImporter = true }
                 .controlSize(.large)
+            if model.canImportLinks {
+                Button {
+                    model.showLinkSheet = true
+                } label: {
+                    Label(L("menu.addLink"), systemImage: "link.badge.plus")
+                }
+                .controlSize(.large)
+            }
             // 画面やマイクの音声をその場で文字起こしする（確認画面を経てから取り込みを始める）
             Button {
                 model.live.openFromMainWindow()

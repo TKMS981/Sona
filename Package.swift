@@ -36,6 +36,8 @@ let package = Package(
         .executable(name: "Sona", targets: ["SonaVantage"]),
         // Sona Air（AI なし）。AI のモデル・推論エンジン（llama.cpp・FoundationModels・話者識別）にリンクしない。
         .executable(name: "SonaAir", targets: ["SonaAir"]),
+        // リンクからの取り込みで yt-dlp を起動する XPC サービス（アプリの中に入れる。サンドボックス外で動く）
+        .executable(name: "SonaSkimHelper", targets: ["SonaSkimHelper"]),
     ],
     dependencies: [
         // MP3 エンコーダー（LGPL）。ソースは scripts/fetch-lame.sh で取得する。
@@ -61,19 +63,30 @@ let package = Package(
             name: "SonaVantageAI",
             dependencies: ["WhisperBatchCore", "WhisperBatchEngine", "SonaLLM", "SherpaOnnxC"]
         ),
+        // Skim（yt-dlp の安全な操作）のコピー
+        .target(name: "SkimCore", exclude: ["README.md"], swiftSettings: [.enableUpcomingFeature("ExistentialAny")]),
+        // アプリと XPC サービスの間の取り決め
+        .target(name: "SkimBridge", dependencies: ["WhisperBatchCore"]),
+        // XPC サービスの中身と、その起動
+        .target(name: "SkimHelperCore", dependencies: ["SkimCore", "SkimBridge", "WhisperBatchCore"]),
+        .executableTarget(name: "SonaSkimHelper", dependencies: ["SkimHelperCore", "SkimBridge"]),
+        // リンク取り込みプラグイン（アプリ側）
+        .target(name: "SkimPlugin", dependencies: ["SkimBridge", "WhisperBatchCore"]),
         // SwiftUI の画面（両エディション共通。AI の機能はエディションの設定と AIRuntime を通してだけ使う）
         .target(
             name: "WhisperBatch",
             dependencies: ["WhisperBatchCore", "WhisperBatchEngine"]
         ),
         // エディションごとの起動（実行ファイル）
-        .executableTarget(name: "SonaVantage", dependencies: ["WhisperBatch", "SonaVantageAI"]),
-        .executableTarget(name: "SonaAir", dependencies: ["WhisperBatch"]),
+        .executableTarget(name: "SonaVantage", dependencies: ["WhisperBatch", "SonaVantageAI", "SkimPlugin"]),
+        .executableTarget(name: "SonaAir", dependencies: ["WhisperBatch", "SkimPlugin"]),
         whisperFramework,
         sherpaOnnxFramework,
         llamaFramework,
         .testTarget(name: "WhisperBatchCoreTests", dependencies: ["WhisperBatchCore"]),
         .testTarget(name: "WhisperBatchEngineTests", dependencies: ["WhisperBatchEngine"]),
+        .testTarget(name: "SkimPluginTests",
+                    dependencies: ["SkimPlugin", "SkimHelperCore", "SkimBridge", "SkimCore", "WhisperBatchEngine"]),
         .testTarget(name: "SonaVantageAITests", dependencies: ["SonaVantageAI", "SonaLLM", "WhisperBatchEngine"]),
     ]
 )
